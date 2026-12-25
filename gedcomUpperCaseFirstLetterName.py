@@ -13,7 +13,8 @@ def upperCaseFirstLetterName(gedcomFilename, outputFilename = None):
     outputFilename : str of the output gedcom to generate. If None, 
                      the function appends '_WithUpperCase.ged'
                      to the gedcomFilename
-    One uses regular expression to match all expressions between two slash    
+    Only NAME lines are modified: one uses a regular expression to match
+    the family name, written between two slashes
     """
     import os
     import re
@@ -22,12 +23,14 @@ def upperCaseFirstLetterName(gedcomFilename, outputFilename = None):
         name = m.group(2)
         upperCaseName = ' '.join([n[0].upper()+n[1:].lower() for n in name.split()])
         return m.group(1) + '/' + upperCaseName + '/' + m.group(3)
-    gg = re.compile('(.*)\/(.*)\/(.*)', flags=re.UNICODE)
-    lines = [c.strip() for c in open(gedcomFilename, 'r', encoding='utf-8').readlines()]
+    gg = re.compile(r'^(\d+ NAME [^/]*)/([^/]*)/(.*)$')
+    with open(gedcomFilename, 'r', encoding='utf-8-sig') as f:
+        lines = [c.strip() for c in f]
     newLines = [gg.sub(repl_func, line) for line in lines]
     if outputFilename is None:
         outputFilename = os.path.splitext(gedcomFilename)[0] + '_WithUpperCase.ged'
-    open(outputFilename, 'w').writelines('\n'.join(newLines))
+    with open(outputFilename, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(newLines) + '\n')
 
 if __name__ == '__main__':
     import argparse

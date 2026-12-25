@@ -1,3 +1,5 @@
-gedcompy
-networkx
+gedcompy>=0.2.9
+geopy>=2.0
+networkx>=3.0
+# needed by gedcompy, which does not declare it
 six
