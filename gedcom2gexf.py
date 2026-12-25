@@ -1,14 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-# Works with Python2 and Python3
+# Requires Python 3.
 #
 # It requires:
 #
 # - networkx package for graph handling
 # - gedcompy package to parse gedcom file
 #
-# python -m pip install networkx
-# python -m pip install gedcompy
+# python -m pip install -r requirements.txt
 #
 # Be careful, this package may collide with python-gedcom.
 
@@ -17,20 +16,31 @@ import networkx as nx
 import os
 
 def gedcom2gephi(gedcomFilename='gedcom.ged', gephiFilename=None):
-    getName = lambda n: n.name[0]+' '+n.name[1]
     getId = lambda n: n.id[1:-1]
-    getFamilyName = lambda n: n.name[1]
 
-    g = gedcom.parse(gedcomFilename)
+    def getNames(individual):
+        """Return (first name, family name), empty strings when unknown"""
+        if 'NAME' not in individual:
+            return '', ''
+        first, last = individual.name
+        return first or '', last or ''
+
+    # utf-8-sig also accepts files starting with a byte order mark
+    with open(gedcomFilename, 'r', encoding='utf-8-sig') as f:
+        g = gedcom.parse_fp(f)
     dg = nx.DiGraph()
     for p in g.individuals:
-        if p.id not in dg:
-            dg.add_node(getId(p), label=getName(p), name=getName(p), familyName=getFamilyName(p))
-    for p in g.individuals:
-        if p.father:
-            dg.add_edge(getId(p.father), getId(p))
-        if p.mother:
-            dg.add_edge(getId(p.mother), getId(p))
+        first, last = getNames(p)
+        name = ' '.join(n for n in (first, last) if n)
+        dg.add_node(getId(p), label=name, name=name, familyName=last)
+    # Family records are used to link parents and children: this also works
+    # when the sex of a parent is unknown, or when a child has several families
+    for family in g.families:
+        for parent in family.partners:
+            for child in family.get_list('CHIL'):
+                if parent.value in g.pointers and child.value in g.pointers:
+                    dg.add_edge(getId(g[parent.value]),
+                                getId(g[child.value]))
     if gephiFilename is None:
         gephiFilename = os.path.splitext(gedcomFilename)[0] + '.gexf'
     nx.write_gexf(dg, gephiFilename)
